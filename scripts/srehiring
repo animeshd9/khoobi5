@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Unified entry point for the SRE Hiring project.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+VERSION="$(cat VERSION 2>/dev/null || echo dev)"
+PORT="${PORT:-5173}"
+
+log() { printf '%s\n' "$*" >&2; }
+_require() { command -v "$1" >/dev/null 2>&1 || { log "missing dependency: $1"; exit 1; }; }
+
+version() { log "sre-hiring $VERSION"; }
+
+_server_up() {
+  curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/api/config" 2>/dev/null | grep -q 200
+}
+
+cmd_dev() {
+  _require node
+  log "starting demo on http://localhost:$PORT  (admin: ${ADMIN_EMAIL:-admin@sre-hiring.local})"
+  PORT="$PORT" exec node src/server.js
+}
+
+cmd_reset() {
+  log "wiping data/ (database, snapshots, outbox)"
+  rm -rf data && mkdir -p data/snapshots data/outbox
+  log "done"
+}
+
+cmd_seed() {
+  _require node
+  if ! _server_up; then
+    log "server is not answering on :$PORT"
+    log "start it first:  scripts/srehiring dev   (in another terminal)"
+    exit 1
+  fi
+  log "seeding 14 technical papers, 1 personality-only, 1 live paper against http://localhost:$PORT"
+  node scripts/seed-demo.mjs "http://localhost:$PORT"
+}
+
+cmd_status() {
+  log "version:   $VERSION"
+  log "node:      $(node -v 2>/dev/null || echo missing)"
+  log "database:  $([ -f data/app.db ] && echo present || echo absent)"
+  log "snapshots: $([ -d data/snapshots ] && ls data/snapshots | wc -l || echo 0) files"
+  log "outbox:    $([ -d data/outbox ] && ls data/outbox | wc -l || echo 0) messages"
+  if command -v curl >/dev/null; then
+    if _server_up; then log "server:    up on :$PORT"; else log "server:    down on :$PORT"; fi
+  fi
+}
+
+cmd_report() {
+  log "no automated suite in this prototype — run: scripts/srehiring check"
+}
+
+cmd_check() {
+  _require node
+  for f in src/*.js public/app.js scripts/seed-demo.mjs; do
+    node --check "$f" || exit 1
+  done
+  log "syntax ok"
+}
+
+menu() {
+  local items=(
+    "dev      — run the demo server"
+    "seed     — load the demo cohort (14 technical, 1 personality-only, 1 live)"
+    "check    — syntax-check server, client and seed script"
+    "status   — version, database, server state"
+    "reset    — wipe data/ (destructive)"
+    "report   — test report summary"
+    "quit     — exit"
+  )
+  log "sre-hiring $VERSION"
+  PS3=$'\nselect> '
+  select choice in "${items[@]}"; do
+    case "$choice" in
+      dev*) cmd_dev ;;
+      seed*) cmd_seed ;;
+      check*) cmd_check ;;
+      status*) cmd_status ;;
+      reset*)
+        read -r -p "Type RESET to wipe data/: " word
+        [ "$word" = "RESET" ] && cmd_reset || log "cancelled" ;;
+      report*) cmd_report ;;
+      quit*|"") exit 0 ;;
+      *) log "unknown choice" ;;
+    esac
+  done
+}
+
+case "${1:-}" in
+  dev) cmd_dev ;;
+  seed) cmd_seed ;;
+  check) cmd_check ;;
+  status) cmd_status ;;
+  reset) cmd_reset ;;
+  report) cmd_report ;;
+  version|--version|-v) version ;;
+  "") menu ;;
+  *) log "usage: scripts/srehiring [dev|seed|check|status|reset|report|version]"; exit 1 ;;
+esac
