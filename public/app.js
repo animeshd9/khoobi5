@@ -4,6 +4,7 @@ const nav = document.getElementById('topnav')
 const toastRoot = document.getElementById('toasts')
 
 let CONFIG = null
+let CONFIG_LOAD_ERROR = null
 let ME = null
 let cleanups = []
 let runToken = 0
@@ -329,11 +330,12 @@ function viewSignin() {
 
 function viewRegister() {
   app.innerHTML = `
-  <section class="auth" style="grid-template-columns:1fr 380px">
+  <section class="auth">
     <div class="card">
       <div class="kicker">Step 1 of 4 · register and choose</div>
       <h2 class="mt8" style="font-size:24px">Start the assessment</h2>
       <p class="small muted mt8">This creates your account and picks what you sit. Registration is not a separate step.</p>
+      ${CONFIG_LOAD_ERROR ? `<div class="banner banner-warn mt16"><div>Assessment settings could not be loaded. Showing the standard section options; <button class="btn btn-sm" id="retryConfig">try again</button>.</div></div>` : ''}
       <div id="err"></div>
       <form id="f" class="stack mt24">
         <div class="grid2">
@@ -379,6 +381,8 @@ function viewRegister() {
       <div class="side-item"><b>Free</b><span>Email OTP and authenticator apps cost nothing to run. SMS is deliberately not used.</span></div>
     </aside>
   </section>`
+  const retryConfig = document.getElementById('retryConfig')
+  if (retryConfig) retryConfig.onclick = () => location.reload()
   wireSectionPicker(document.getElementById('picker'))
   document.getElementById('f').onsubmit = async (e) => {
     e.preventDefault()
@@ -1989,7 +1993,17 @@ async function route() {
 
 // ------------------------------------------------------------------ boot
 async function boot() {
-  try { CONFIG = await api('/api/config') } catch { CONFIG = { version: '0', otpTtlMinutes: 10, dev: true, roles: ['SRE'], sections: {}, sectionOrder: [] } }
+  try { CONFIG = await api('/api/config') } catch (error) {
+    CONFIG_LOAD_ERROR = error.message || 'Configuration request failed.'
+    CONFIG = {
+      version: '0', otpTtlMinutes: 10, dev: true, roles: ['SRE'],
+      sections: {
+        personality: { key: 'personality', label: 'Personality', short: '25 Likert items on how you work.', enabled: true, defaultMinutes: 10, minMinutes: 5, maxMinutes: 30 },
+        technical: { key: 'technical', label: 'Technical', short: 'Weighted MCQs for the role you applied for.', enabled: true, defaultMinutes: 20, minMinutes: 10, maxMinutes: 60 },
+      },
+      sectionOrder: ['personality', 'technical'],
+    }
+  }
   if (CONFIG.snapshotsEnabled === false) store.del('identityShot')
   try { ME = (await api('/api/me')).user } catch { ME = null }
   paintNav()
