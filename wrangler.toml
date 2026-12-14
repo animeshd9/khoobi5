@@ -1,0 +1,5 @@
+name = "khoobi"
+main = "src/index.ts"
+compatibility_date = "2026-12-14"
+
+compatibility_flags = ["nodejs_compat"]
