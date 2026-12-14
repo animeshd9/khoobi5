@@ -105,13 +105,56 @@ Supported import formats (admin UI / API):
 
 Upload flow: draft -> review correct answers -> validate -> activate for role.
 
-## Deployment (planned)
+## Cloudflare deployment
 
-Target: Cloudflare Pages (SPA) + Worker (API) + D1 (data/question banks) + R2 (snapshots) + KV/Durable Objects (rate limits) + Cron Triggers (expiry/retention), with Brevo for transactional email.
+The local Node server remains `pnpm dev` / `scripts/srehiring dev`. The separate
+module Worker entry at `src/worker.js` uses D1 for application records,
+question-bank JSON and OTP/session state, R2 for JPEG snapshots, and the
+`public/` directory for SPA assets. It does not import the local
+`node:sqlite` or filesystem modules.
 
-- Store question banks in D1 (not R2).
-- Keep secrets in Cloudflare Worker secrets (e.g. `BREVO_API_KEY`, `SESSION_SECRET`, `MAIL_FROM`); never commit them.
-- Add Turnstile, TOTP secret encryption/replay protection, expiry/retention jobs, and durable rate limiting before real-candidate use.
+1. Install dependencies and create the Cloudflare resources:
+
+   ```sh
+   pnpm install
+   pnpm exec wrangler d1 create khoobi
+   pnpm exec wrangler r2 bucket create khoobi-snapshots
+   ```
+
+2. Put the D1 database ID printed by Wrangler into `database_id` in
+   `wrangler.toml` (the checked-in value is an intentional placeholder).
+3. Apply the schema and set secrets:
+
+   ```sh
+   pnpm cf:migrate:remote
+   pnpm exec wrangler secret put SESSION_SECRET
+   pnpm exec wrangler secret put BREVO_API_KEY
+   pnpm exec wrangler secret put MAIL_FROM
+   pnpm exec wrangler secret put ADMIN_EMAIL
+   pnpm exec wrangler deploy
+   ```
+
+   `ADMIN_EMAIL` is the seeded administrator account; configure Brevo before
+   production sign-in. `SESSION_SECRET` must be a long, random secret. Never
+   place secret values in `wrangler.toml` or source control.
+4. For local Worker preview, apply the local migration and run `pnpm cf:dev`.
+   Set local-only values in `.dev.vars` (`SESSION_SECRET`, `ADMIN_EMAIL`,
+   `DEV=1`, and optionally `BREVO_API_KEY` / `MAIL_FROM`); `.dev.vars` is not
+   checked in.
+
+`migrations/0001_init.sql` creates the D1 schema. Snapshot objects are private;
+the Worker checks ownership before streaming them from R2. Static SPA URLs
+fall back to `public/index.html`.
+
+The Cloudflare Worker supports candidate registration, email OTP, TOTP
+enrollment/sign-in, assessment sittings and submissions, reports, proctoring
+events, R2 snapshots, admin dashboard/report/export, question-bank import and
+review lifecycle, subscribers, and configurable section settings. Report
+notifications use Brevo when configured; without it, the Worker records a
+`preview` mail-log entry. Local Node mode retains the existing filesystem
+outbox and remains unchanged. Before real-candidate use, add durable rate
+limiting, Turnstile, TOTP secret encryption/replay protection, and retention
+jobs.
 
 See [`PLAN.md`](PLAN.md) and [`docs/EXPERT_REVIEW.md`](docs/EXPERT_REVIEW.md).
 

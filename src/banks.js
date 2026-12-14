@@ -1,13 +1,11 @@
 import { db, id, now } from './db.js'
 import { TECHNICAL, BLUEPRINT, DOMAIN_LABEL } from './bank/technical.js'
+import { domainLabel } from './domain-label.js'
 
 export const BUILTIN_BANK_ID = 'bank-sre-builtin'
 export const LEVEL_WEIGHT = { junior: 1, mid: 1.5, senior: 2 }
 export const LEVELS = Object.keys(LEVEL_WEIGHT)
 export const CSV_HEADER = ['id', 'domain', 'level', 'weight', 'question', 'option_a', 'option_b', 'option_c', 'option_d', 'correct', 'why']
-
-export const domainLabel = (domain) =>
-  DOMAIN_LABEL[domain] || String(domain).replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
 /** The built-in SRE bank lives in the same table as uploaded banks, so every
  *  feature is exercised by the default paper too. */

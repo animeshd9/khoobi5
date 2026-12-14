@@ -1,5 +1,21 @@
 name = "khoobi"
-main = "src/server.js"
+main = "src/worker.js"
 compatibility_date = "2026-12-14"
 
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "khoobi"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "SNAPSHOTS"
+bucket_name = "khoobi-snapshots"
+
+[vars]
+DEV = "0"
