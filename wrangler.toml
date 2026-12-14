@@ -2,4 +2,4 @@ name = "khoobi"
 main = "src/server.js"
 compatibility_date = "2026-12-14"
 
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["hybrid-nodejs_compat"]
