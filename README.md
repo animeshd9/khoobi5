@@ -109,7 +109,7 @@ Upload flow: draft -> review correct answers -> validate -> activate for role.
 
 The local Node server remains `pnpm dev` / `scripts/srehiring dev`. The separate
 module Worker entry at `src/worker.js` uses D1 for application records,
-question-bank JSON and OTP/session state, R2 for JPEG snapshots, and the
+question-bank JSON and OTP/session state, optional R2 for JPEG snapshots, and the
 `public/` directory for SPA assets. It does not import the local
 `node:sqlite` or filesystem modules.
 
@@ -118,6 +118,11 @@ question-bank JSON and OTP/session state, R2 for JPEG snapshots, and the
    ```sh
    pnpm install
    pnpm exec wrangler d1 create khoobi
+   ```
+
+   Create the snapshot bucket only if snapshot storage will be enabled:
+
+   ```sh
    pnpm exec wrangler r2 bucket create khoobi-snapshots
    ```
 
@@ -142,14 +147,30 @@ question-bank JSON and OTP/session state, R2 for JPEG snapshots, and the
    `DEV=1`, and optionally `BREVO_API_KEY` / `MAIL_FROM`); `.dev.vars` is not
    checked in.
 
-`migrations/0001_init.sql` creates the D1 schema. Snapshot objects are private;
-the Worker checks ownership before streaming them from R2. Static SPA URLs
-fall back to `public/index.html`.
+`migrations/0001_init.sql` creates the D1 schema. When enabled, snapshot objects
+are private; the Worker checks ownership before streaming them from R2. Static
+SPA URLs fall back to `public/index.html`.
+
+### Deploy without webcam snapshot storage
+
+Snapshot storage is enabled by default (`SNAPSHOTS_ENABLED = "1"` in
+`wrangler.toml`). To deploy without the R2 feature:
+
+1. Set `SNAPSHOTS_ENABLED = "0"` in `wrangler.toml`.
+2. Remove the `[[r2_buckets]]` binding from `wrangler.toml` (and skip creating
+   the bucket above).
+3. Deploy as usual.
+
+With snapshots disabled, the app does not capture or upload identity/periodic
+webcam images, and the identity-photo step is skipped. The Worker rejects
+snapshot upload/read requests. Webcam face checks still run locally during
+assessments and non-image proctoring events are still recorded. The candidate
+UI and consent text reflect that no webcam images are stored.
 
 The Cloudflare Worker supports candidate registration, email OTP, TOTP
 enrollment/sign-in, assessment sittings and submissions, reports, proctoring
-events, R2 snapshots, admin dashboard/report/export, question-bank import and
-review lifecycle, subscribers, and configurable section settings. Report
+events, optional R2 snapshots, admin dashboard/report/export, question-bank
+import and review lifecycle, subscribers, and configurable section settings. Report
 notifications use Brevo when configured; without it, the Worker records a
 `preview` mail-log entry. Local Node mode retains the existing filesystem
 outbox and remains unchanged. Before real-candidate use, add durable rate

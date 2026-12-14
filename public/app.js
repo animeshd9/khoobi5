@@ -260,7 +260,7 @@ function viewHome() {
   <section class="steps">
     <div class="step"><div class="sn">1</div><h4>Register and choose</h4><p>Name, email, role, then pick personality and/or technical and set the minutes for each.</p></div>
     <div class="step"><div class="sn">2</div><h4>Verify</h4><p>Email OTP, then scan a QR code into any authenticator app. No SMS, no cost.</p></div>
-    <div class="step"><div class="sn">3</div><h4>Sit the sections</h4><p>Camera on, identity photo, a snapshot every 45 seconds, a server-side clock per section.</p></div>
+    <div class="step"><div class="sn">3</div><h4>Sit the sections</h4><p>${CONFIG.snapshotsEnabled === false ? 'Local face checks, proctoring events and a server-side clock per section; no webcam images are stored.' : 'Camera on, identity photo, a snapshot every 45 seconds, a server-side clock per section.'}</p></div>
     <div class="step"><div class="sn">4</div><h4>Result</h4><p>Weighted score, band, percentile and integrity flags go out by email instantly.</p></div>
   </section>
 
@@ -278,7 +278,7 @@ function viewHome() {
     <div class="card">
       <div class="kicker">Integrity</div>
       <h3 class="mt8">Visible, not invasive</h3>
-      <p class="small muted mt8">Face presence, multiple faces, tab focus and fullscreen exits are logged with periodic snapshots. No video leaves the browser.</p>
+      <p class="small muted mt8">${CONFIG.snapshotsEnabled === false ? 'Face presence, multiple faces, tab focus and fullscreen exits are checked or logged; webcam images are not captured or stored.' : 'Face presence, multiple faces, tab focus and fullscreen exits are logged with periodic snapshots. No video leaves the browser.'}</p>
     </div>
   </section>
 
@@ -361,7 +361,9 @@ function viewRegister() {
         </div>
         <label class="check">
           <input type="checkbox" id="consent" />
-          <span><b>Consent.</b> I understand the session uses my camera: one identity photo and a snapshot roughly every 45 seconds, plus face-presence events. I agree to the 180-day retention of these images and my assessment data. Results are shared with the hiring team and its subscribers.</span>
+          <span><b>Consent.</b> ${CONFIG.snapshotsEnabled === false
+    ? 'I understand the camera is used during my assessment for local face-presence checks; no webcam images are captured or stored. Proctoring events and my assessment data are retained for 180 days. Results are shared with the hiring team and its subscribers.'
+    : 'I understand the session uses my camera: one identity photo and a snapshot roughly every 45 seconds, plus face-presence events. I agree to the 180-day retention of these images and my assessment data. Results are shared with the hiring team and its subscribers.'}</span>
         </label>
         <button class="btn btn-primary btn-lg btn-block" id="submit">Create account and send code</button>
       </form>
@@ -576,7 +578,8 @@ function viewEnrol() {
 async function viewProfile() {
   let sitting = null
   try { sitting = (await api('/api/sittings/current')).sitting } catch {}
-  const captured = store.get('identityShot')
+  const snapshotsEnabled = CONFIG.snapshotsEnabled !== false
+  const captured = snapshotsEnabled ? store.get('identityShot') : null
 
   const sittingCard = sitting ? `
     <div class="card mt16">
@@ -604,8 +607,8 @@ async function viewProfile() {
     <div class="card mt16">
       <div class="card-h"><h3>Choose sections and time</h3><span class="small faint">one sitting</span></div>
       <div class="stack" id="picker">${sectionPickerHtml(store.get('sections'))}</div>
-      <button class="btn btn-primary btn-block mt16" id="toPreflight" ${captured ? '' : 'disabled'}>Continue to pre-flight</button>
-      <div class="small faint mt8">${captured ? 'Your selection is saved for the pre-flight screen.' : 'Capture an identity photo first.'}</div>
+      <button class="btn btn-primary btn-block mt16" id="toPreflight" ${captured || !snapshotsEnabled ? '' : 'disabled'}>Continue to pre-flight</button>
+      <div class="small faint mt8">${!snapshotsEnabled ? 'Webcam image capture is disabled for this deployment.' : captured ? 'Your selection is saved for the pre-flight screen.' : 'Capture an identity photo first.'}</div>
     </div>`
 
   app.innerHTML = `
@@ -613,7 +616,7 @@ async function viewProfile() {
     <div>
       <div class="kicker">Candidate</div>
       <h1 style="font-size:26px" class="mt8">Your assessment</h1>
-      <p class="small muted mt8">Identity check, section choice and your sitting in one place.</p>
+      <p class="small muted mt8">${snapshotsEnabled ? 'Identity check, section choice and your sitting in one place.' : 'Camera checks, section choice and your sitting in one place.'}</p>
     </div>
     <div class="row">
       <a class="btn" href="#/reports">My reports</a>
@@ -623,10 +626,12 @@ async function viewProfile() {
   <section class="split mt24">
     <div>
       <div class="card">
-        <div class="kicker">Identity check</div>
-        <h2 class="mt8" style="font-size:22px">Camera and identity photo</h2>
-        <p class="small muted mt8">One clear photo is stored with your sitting. During each section the camera stays on and a snapshot is taken every 45 seconds; face-presence events are recorded.</p>
-        <div class="cam-wrap mt16">
+        <div class="kicker">${snapshotsEnabled ? 'Identity check' : 'Camera checks'}</div>
+        <h2 class="mt8" style="font-size:22px">${snapshotsEnabled ? 'Camera and identity photo' : 'No webcam images stored'}</h2>
+        <p class="small muted mt8">${snapshotsEnabled
+    ? 'One clear photo is stored with your sitting. During each section the camera stays on and a snapshot is taken every 45 seconds; face-presence events are recorded.'
+    : 'Webcam image capture is disabled. During each section the camera is used for local face-presence checks only; proctoring events are recorded.'}</p>
+        ${snapshotsEnabled ? `<div class="cam-wrap mt16">
           <video id="vid" playsinline muted></video>
           <div class="cam-overlay"><span class="cam-chip" id="faceChip">Camera off</span><span class="cam-chip" id="timeChip" style="align-self:flex-end"></span></div>
           <div class="cam-idle" id="camIdle">Camera is off.<br>Press “Enable camera” below.</div>
@@ -636,7 +641,7 @@ async function viewProfile() {
           <button class="btn btn-primary" id="capture" disabled>Capture identity photo</button>
           ${CONFIG.dev ? '<button class="btn btn-sm" id="demoShot">Use demo photo (no camera)</button>' : ''}
         </div>
-        <div id="shot" class="mt16"></div>
+        <div id="shot" class="mt16"></div>` : ''}
       </div>
       ${sittingCard}
     </div>
@@ -654,14 +659,14 @@ async function viewProfile() {
       </div>
       <div class="card tight">
         <h4 style="font-size:13px;font-weight:700">Assessment flow</h4>
-        <p class="small muted mt8">Identity photo → pre-flight → each section in order. Personality is reported as context only; technical drives the band.</p>
+        <p class="small muted mt8">${snapshotsEnabled ? 'Identity photo → pre-flight → each section in order.' : 'Pre-flight → each section in order; no webcam images are stored.'} Personality is reported as context only; technical drives the band.</p>
       </div>
     </aside>
   </section>`
 
-  const video = document.getElementById('vid')
-  const chip = document.getElementById('faceChip')
-  const idle = document.getElementById('camIdle')
+  const video = snapshotsEnabled ? document.getElementById('vid') : null
+  const chip = snapshotsEnabled ? document.getElementById('faceChip') : null
+  const idle = snapshotsEnabled ? document.getElementById('camIdle') : null
 
   const showShot = (img) => {
     document.getElementById('shot').innerHTML = `
@@ -673,7 +678,7 @@ async function viewProfile() {
   }
   if (captured) showShot(captured)
 
-  document.getElementById('enable').onclick = async () => {
+  if (snapshotsEnabled) document.getElementById('enable').onclick = async () => {
     try {
       await startCamera(video)
       idle.style.display = 'none'
@@ -691,7 +696,7 @@ async function viewProfile() {
       toast(e.message, 'bad')
     }
   }
-  document.getElementById('capture').onclick = () => {
+  if (snapshotsEnabled) document.getElementById('capture').onclick = () => {
     const img = grab(video)
     store.set('identityShot', img)
     showShot(img)
@@ -753,14 +758,14 @@ function viewPreflight() {
       <h2 class="mt8" style="font-size:24px">Pre-flight</h2>
       <p class="small muted mt8">You will sit ${sections.length} section${sections.length === 1 ? '' : 's'} in order — ${esc(sectionSummary(sections))}, ${total} minutes total. Each clock starts when its section starts and cannot be paused.</p>
       <div class="checklist mt16">
-        <div class="ci ${shot ? 'ok' : 'bad'}"><span class="ic">${shot ? '✓' : '!'}</span><div><b>Identity photo</b> — ${shot ? 'captured' : 'not captured'}</div></div>
+        <div class="ci ${!CONFIG.snapshotsEnabled || shot ? 'ok' : 'bad'}"><span class="ic">${!CONFIG.snapshotsEnabled || shot ? '✓' : '!'}</span><div><b>${CONFIG.snapshotsEnabled === false ? 'Webcam image storage' : 'Identity photo'}</b> — ${CONFIG.snapshotsEnabled === false ? 'disabled' : shot ? 'captured' : 'not captured'}</div></div>
         <div class="ci ${ME.totpEnrolled ? 'ok' : 'bad'}"><span class="ic">${ME.totpEnrolled ? '✓' : '!'}</span><div><b>Second factor</b> — ${ME.totpEnrolled ? 'authenticator enrolled' : 'not enrolled (demo allows it; production blocks)'}</div></div>
         <div class="ci ok"><span class="ic">✓</span><div><b>Signed in</b> — ${esc(ME.email)}</div></div>
         <div class="ci bad"><span class="ic">!</span><div><b>Fullscreen</b> — not entered. Exiting during a section is logged.</div></div>
       </div>
       <div class="row mt16 wrap">
         <button class="btn" id="fs">Enter fullscreen</button>
-        <button class="btn btn-sm" id="fixcam">${shot ? 'Retake identity photo' : 'Go to camera'}</button>
+        ${CONFIG.snapshotsEnabled === false ? '' : `<button class="btn btn-sm" id="fixcam">${shot ? 'Retake identity photo' : 'Go to camera'}</button>`}
         <a class="btn btn-sm" href="#/profile">Change sections</a>
       </div>
       <div class="sep mt24"></div>
@@ -786,7 +791,7 @@ function viewPreflight() {
       </div>
     </aside>
   </section>`
-  document.getElementById('fixcam').onclick = () => go('#/profile')
+  if (CONFIG.snapshotsEnabled !== false) document.getElementById('fixcam').onclick = () => go('#/profile')
   document.getElementById('back').onclick = () => go('#/profile')
   document.getElementById('fs').onclick = () => {
     document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen was refused', 'bad'))
@@ -802,7 +807,7 @@ function viewPreflight() {
       if (!sitting.next) return go('#/reports')
       const st = await api(`/api/sittings/${sitting.id}/sections/${sitting.next}/start`, { method: 'POST' })
       const img = store.get('identityShot')
-      if (img) await api(`/api/assessments/${st.id}/snapshot`, { method: 'POST', body: JSON.stringify({ image: img }) }).catch(() => {})
+      if (img && CONFIG.snapshotsEnabled !== false) await api(`/api/assessments/${st.id}/snapshot`, { method: 'POST', body: JSON.stringify({ image: img }) }).catch(() => {})
       go(st.stage === 'personality' ? '#/personality' : '#/test')
     } catch (e) {
       toast(e.message, 'bad')
@@ -992,7 +997,7 @@ async function viewTest() {
         <div style="border-radius:8px;overflow:hidden;background:#0b0b18;aspect-ratio:4/3">
           <video id="vid" playsinline muted style="width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)"></video>
         </div>
-        <div class="small faint mt8" id="snapCount">Snapshots: 0</div>
+        ${CONFIG.snapshotsEnabled === false ? '<div class="small faint mt8">Webcam images are not stored.</div>' : '<div class="small faint mt8" id="snapCount">Snapshots: 0</div>'}
       </div>
     </aside>
   </div>`
@@ -1135,18 +1140,20 @@ async function viewTest() {
       if (status === 'multiple') event(st.id, 'multiple_faces', 'faces detected')
       if (status === 'away') event(st.id, 'away', 'face off-centre')
     })
-    let snaps = 0
-    const snap = async () => {
-      if (token !== runToken || submitted) return
-      try {
-        await api(`/api/assessments/${st.id}/snapshot`, { method: 'POST', body: JSON.stringify({ image: grab(video, 480, 360) }) })
-        snaps++
-        els.snap.textContent = 'Snapshots: ' + snaps
-      } catch {}
+    if (CONFIG.snapshotsEnabled !== false) {
+      let snaps = 0
+      const snap = async () => {
+        if (token !== runToken || submitted) return
+        try {
+          await api(`/api/assessments/${st.id}/snapshot`, { method: 'POST', body: JSON.stringify({ image: grab(video, 480, 360) }) })
+          snaps++
+          els.snap.textContent = 'Snapshots: ' + snaps
+        } catch {}
+      }
+      const snapIv = setInterval(snap, 45000)
+      onCleanup(() => clearInterval(snapIv))
+      setTimeout(snap, 2500)
     }
-    const snapIv = setInterval(snap, 45000)
-    onCleanup(() => clearInterval(snapIv))
-    setTimeout(snap, 2500)
   } catch (e) {
     els.camPill.textContent = 'camera denied'
     els.camPill.className = 'pill pill-bad'
@@ -1323,7 +1330,7 @@ async function viewAdmin() {
     <div>
       <div class="kicker">Admin</div>
       <h1 style="font-size:26px" class="mt8">Stage 1 results</h1>
-      <p class="small muted mt8">Every completed technical paper, newest first. Click a row for the full report, snapshots and proctoring timeline.</p>
+      <p class="small muted mt8">Every completed technical paper, newest first. Click a row for the full report${CONFIG.snapshotsEnabled === false ? '' : ', snapshots'} and proctoring timeline.</p>
     </div>
     <div class="row">
       <a class="btn" href="/api/admin/export.csv">Export CSV</a>
@@ -1547,10 +1554,10 @@ async function viewAdminDetail(id) {
     </div>
   </section>
 
-  <section class="card mt16">
+  ${CONFIG.snapshotsEnabled === false ? '' : `<section class="card mt16">
     <div class="card-h"><h3>Snapshots</h3><span class="small faint">${d.snapshots.length} captured · 45 s interval</span></div>
     ${d.snapshots.length ? `<div class="snap-grid">${d.snapshots.map((s) => `<a class="snap" href="/snapshots/${esc(s.object_key)}" target="_blank"><img loading="lazy" src="/snapshots/${esc(s.object_key)}" alt="snapshot"></a>`).join('')}</div>` : '<div class="empty">No snapshots.</div>'}
-  </section>
+  </section>`}
 
   <section class="grid2 mt16">
     <div class="card">
@@ -1983,6 +1990,7 @@ async function route() {
 // ------------------------------------------------------------------ boot
 async function boot() {
   try { CONFIG = await api('/api/config') } catch { CONFIG = { version: '0', otpTtlMinutes: 10, dev: true, roles: ['SRE'], sections: {}, sectionOrder: [] } }
+  if (CONFIG.snapshotsEnabled === false) store.del('identityShot')
   try { ME = (await api('/api/me')).user } catch { ME = null }
   paintNav()
   window.addEventListener('hashchange', route)
