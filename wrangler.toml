@@ -13,9 +13,10 @@ database_name = "khoobi"
 database_id = "c3340840-bcfe-4a03-bbf7-2b0959a23249"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "SNAPSHOTS"
-bucket_name = "khoobi-snapshots"
+# [[r2_buckets]]
+# binding = "SNAPSHOTS"
+# bucket_name = "khoobi-snapshots"
 
 [vars]
 DEV = "0"
+SNAPSHOTS_ENABLED = "0"

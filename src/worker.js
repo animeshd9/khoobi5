@@ -338,6 +338,7 @@ app.get('/api/config', async (c) => {
   const domains = [...new Set(banks.results.flatMap((b) => Object.keys(JSON.parse(b.blueprint_json))))]
   return json(c, {
     dev: c.env.DEV === '1', adminEmail: c.env.DEV === '1' ? (c.env.ADMIN_EMAIL || 'admin@example.invalid') : undefined,
+    snapshotsEnabled: c.env.SNAPSHOTS_ENABLED !== '0',
     sections: await sectionConfig(c.env.DB),
     sectionOrder: SECTION_KEYS, roles: await selectedRoles(c.env.DB),
     otpTtlMinutes: 10, traits: TRAITS, domainLabels: Object.fromEntries(domains.map((d) => [d, domainLabel(d)])),
@@ -679,6 +680,7 @@ app.post('/api/assessments/:id/event', async (c) => {
 })
 
 app.post('/api/assessments/:id/snapshot', async (c) => {
+  if (c.env.SNAPSHOTS_ENABLED === '0') return c.body(null, 404)
   const { assessment, error } = await ownedAssessment(c, c.req.param('id'))
   if (error) return c.body(null, error)
   const b = await c.req.json().catch(() => ({}))
@@ -774,6 +776,7 @@ app.get('/api/assessments/:id/result', async (c) => {
 })
 
 app.get('/snapshots/:aid/:file', async (c) => {
+  if (c.env.SNAPSHOTS_ENABLED === '0') return c.body(null, 404)
   const user = await requireUser(c); if (!user) return c.body(null, 401)
   const key = `${c.req.param('aid')}/${c.req.param('file')}`
   const row = await c.env.DB.prepare('SELECT assessment_id FROM snapshots WHERE object_key=?').bind(key).first()
@@ -1099,7 +1102,9 @@ app.get('/api/admin/assessment/:id', async (c) => {
   if (!assessment) return fail(c, 'Not found.', 404)
   const candidate = await c.env.DB.prepare('SELECT * FROM users WHERE id=?').bind(assessment.user_id).first()
   const [snapshotRows, events, answers] = await Promise.all([
-    c.env.DB.prepare('SELECT object_key,taken_at FROM snapshots WHERE assessment_id=? ORDER BY taken_at').bind(assessment.id).all(),
+    c.env.SNAPSHOTS_ENABLED === '0'
+      ? Promise.resolve({ results: [] })
+      : c.env.DB.prepare('SELECT object_key,taken_at FROM snapshots WHERE assessment_id=? ORDER BY taken_at').bind(assessment.id).all(),
     c.env.DB.prepare('SELECT kind,detail,at FROM proctor_events WHERE assessment_id=? ORDER BY at').bind(assessment.id).all(),
     c.env.DB.prepare('SELECT question_id,choice,correct FROM answers WHERE assessment_id=?').bind(assessment.id).all(),
   ])
