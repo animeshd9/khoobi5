@@ -8,9 +8,9 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 
 [[d1_databases]]
-binding = "DB"
+binding = "khoobi"
 database_name = "khoobi"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "c3340840-bcfe-4a03-bbf7-2b0959a23249"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
