@@ -7,11 +7,17 @@
   "scripts": {
     "dev": "node src/server.js",
     "reset": "rm -rf data && mkdir -p data",
-    "check": "node --check src/server.js && node --check public/app.js"
+    "check": "node --check src/server.js && node --check src/worker.js && node --check public/app.js",
+    "cf:dev": "wrangler dev",
+    "cf:migrate:local": "wrangler d1 migrations apply khoobi --local",
+    "cf:migrate:remote": "wrangler d1 migrations apply khoobi --remote"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "hono": "5.0.1",
     "qrcode-generator": "1.4.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }

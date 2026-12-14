@@ -1,5 +1,5 @@
 import { PERSONALITY, TRAITS } from './bank/personality.js'
-import { domainLabel } from './banks.js'
+import { domainLabel } from './domain-label.js'
 
 const shuffle = (arr) => {
   const a = [...arr]
